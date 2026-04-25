@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🏀 籃球 Go/No-Go 接球挑戰</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Fredoka:wght@400;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  
+  :root {
+    --bg-court: #1a1a2e;
+    --bg-gradient-top: #16213e;
+    --accent-orange: #ff6b35;
+    --accent-gold: #ffd166;
+    --accent-green: #06d6a0;
+    --accent-red: #ef476f;
+    --text-light: #f8f9fa;
+    --text-dim: #adb5bd;
+  }
+
+  body {
+    font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+    background: var(--bg-court);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ========== START SCREEN ========== */
+  #startScreen {
+    position: fixed; inset: 0;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 100;
+    transition: opacity 0.5s, transform 0.5s;
+  }
+  #startScreen.hidden { opacity: 0; pointer-events: none; transform: scale(1.05); }
+
+  .start-title {
+    font-family: 'Fredoka', sans-serif;
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    font-weight: 700;
+    color: var(--accent-orange);
+    text-shadow: 0 4px 20px rgba(255,107,53,0.4);
+    margin-bottom: 0.2em;
+    animation: bounceTitle 2s ease-in-out infinite;
+  }
+  @keyframes bounceTitle {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .start-subtitle {
+    font-size: clamp(1rem, 3vw, 1.5rem);
+    color: var(--text-dim);
+    margin-bottom: 2em;
+    text-align: center;
+    padding: 0 2em;
+    line-height: 1.6;
+  }
+
+  .start-ball-preview {
+    display: flex; gap: 1.2em; margin-bottom: 2.5em;
+    align-items: center;
+  }
+  .preview-ball {
+    width: clamp(50px, 12vw, 80px);
+    height: clamp(50px, 12vw, 80px);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    position: relative;
+    animation: floatBall 3s ease-in-out infinite;
+  }
+  .preview-ball:nth-child(1) { animation-delay: 0s; }
+  .preview-ball:nth-child(2) { animation-delay: 0.5s; }
+  .preview-ball:nth-child(3) { animation-delay: 1s; }
+  .preview-ball:nth-child(4) { animation-delay: 1.5s; }
+
+  .preview-ball.go-ball {
+    background: radial-gradient(circle at 35% 35%, #ff9a56, #e8651a);
+    box-shadow: 0 4px 20px rgba(255,107,53,0.5);
+    transform: scale(1.3);
+  }
+  .preview-ball.go-ball::after {
+    content: '✓'; position: absolute; bottom: -28px; left: 50%; transform: translateX(-50%);
+    font-size: 1.2rem; color: var(--accent-green); font-weight: 700;
+  }
+  .preview-ball.nogo-ball {
+    background: radial-gradient(circle at 35% 35%, #888, #555);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    opacity: 0.6;
+  }
+  .preview-ball.nogo-ball::after {
+    content: '✗'; position: absolute; bottom: -28px; left: 50%; transform: translateX(-50%);
+    font-size: 1.2rem; color: var(--accent-red); font-weight: 700;
+  }
+
+  @keyframes floatBall {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+  }
+  .preview-ball.go-ball { animation-name: floatBallGo; }
+  @keyframes floatBallGo {
+    0%,100% { transform: translateY(0) scale(1.3); }
+    50% { transform: translateY(-15px) scale(1.3); }
+  }
+
+  /* Settings */
+  .settings-panel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 1.2em 1.8em;
+    margin-bottom: 2em;
+    width: min(90vw, 400px);
+  }
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 0.6em 0;
+  }
+  .setting-label {
+    color: var(--text-dim); font-size: 0.95rem;
+  }
+  .setting-value {
+    color: var(--accent-gold); font-weight: 700; font-size: 1.1rem;
+    min-width: 3em; text-align: center;
+  }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 140px; height: 6px;
+    background: rgba(255,255,255,0.15); border-radius: 3px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent-orange); cursor: pointer;
+    box-shadow: 0 2px 8px rgba(255,107,53,0.5);
+  }
+
+  .btn-start {
+    font-family: 'Fredoka', sans-serif;
+    font-size: clamp(1.3rem, 4vw, 2rem);
+    font-weight: 700;
+    padding: 0.7em 2.5em;
+    border: none; border-radius: 60px;
+    background: linear-gradient(135deg, var(--accent-orange), #e8651a);
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 6px 25px rgba(255,107,53,0.5);
+    transition: transform 0.15s, box-shadow 0.15s;
+    letter-spacing: 0.05em;
+  }
+  .btn-start:active {
+    transform: scale(0.95);
+    box-shadow: 0 3px 15px rgba(255,107,53,0.4);
+  }
+
+  /* ========== GAME CANVAS ========== */
+  #gameArea {
+    position: fixed; inset: 0;
+    background: linear-gradient(180deg, #16213e 0%, #1a1a2e 40%, #0f3460 100%);
+    display: none;
+  }
+  #gameArea.active { display: block; }
+
+  /* Court lines decoration */
+  #gameArea::before {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 15%;
+    background: linear-gradient(0deg, rgba(255,107,53,0.08), transparent);
+    border-top: 2px solid rgba(255,107,53,0.15);
+  }
+
+  /* HUD */
+  .hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 12px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5), transparent);
+    z-index: 10;
+  }
+  .hud-item {
+    text-align: center;
+  }
+  .hud-label {
+    font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em;
+  }
+  .hud-value {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.6rem; font-weight: 700; color: var(--text-light);
+  }
+  #hudScore { color: var(--accent-gold); }
+  #hudStreak { color: var(--accent-green); }
+  #hudMiss { color: var(--accent-red); }
+  #hudTime { color: var(--text-light); }
+
+  /* Streak fire effect */
+  .streak-fire {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Fredoka', sans-serif;
+    font-size: clamp(2rem, 7vw, 4rem);
+    font-weight: 700;
+    color: var(--accent-gold);
+    text-shadow: 0 0 30px rgba(255,209,102,0.8), 0 0 60px rgba(255,107,53,0.5);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 50;
+    transition: opacity 0.3s;
+  }
+  .streak-fire.show {
+    animation: streakPop 1s ease-out forwards;
+  }
+  @keyframes streakPop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+    20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+    80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -60%) scale(0.9); }
+  }
+
+  /* Floating feedback */
+  .feedback-popup {
+    position: fixed;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 40;
+    animation: feedbackFloat 0.8s ease-out forwards;
+  }
+  @keyframes feedbackFloat {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-60px) scale(0.7); }
+  }
+
+  /* Ball styling */
+  .ball {
+    position: absolute;
+    width: clamp(55px, 14vw, 85px);
+    height: clamp(55px, 14vw, 85px);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    cursor: pointer;
+    z-index: 20;
+    transition: transform 0.1s;
+    will-change: transform, top;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+  }
+  .ball:active { transform: scale(0.85); }
+  .ball.basketball {
+    background: radial-gradient(circle at 30% 30%, #ff9a56, #e8651a, #c44e0a);
+    box-shadow: inset -3px -3px 8px rgba(0,0,0,0.3), inset 3px 3px 8px rgba(255,255,255,0.2);
+  }
+  .ball.soccer {
+    background: radial-gradient(circle at 30% 30%, #fff, #e0e0e0, #bbb);
+    box-shadow: inset -3px -3px 8px rgba(0,0,0,0.2), inset 3px 3px 8px rgba(255,255,255,0.5);
+  }
+  .ball.volleyball {
+    background: radial-gradient(circle at 30% 30%, #fff8dc, #f5e6b8, #e6d19a);
+    box-shadow: inset -3px -3px 8px rgba(0,0,0,0.15), inset 3px 3px 8px rgba(255,255,255,0.4);
+  }
+  .ball.baseball {
+    background: radial-gradient(circle at 30% 30%, #fff, #f0f0f0, #ddd);
+    box-shadow: inset -3px -3px 8px rgba(0,0,0,0.15), inset 3px 3px 8px rgba(255,255,255,0.5);
+  }
+  .ball.tennis {
+    background: radial-gradient(circle at 30% 30%, #d4ff00, #b8e600, #8fb300);
+    box-shadow: inset -3px -3px 8px rgba(0,0,0,0.2), inset 3px 3px 8px rgba(255,255,255,0.3);
+  }
+
+  .ball-pop {
+    animation: popOut 0.3s ease-out forwards;
+  }
+  @keyframes popOut {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(0); opacity: 0; }
+  }
+  .ball-wrong {
+    animation: wrongShake 0.4s ease-out forwards;
+  }
+  @keyframes wrongShake {
+    0% { transform: scale(1); }
+    20% { transform: scale(1.1) rotate(10deg); }
+    40% { transform: scale(1.1) rotate(-10deg); }
+    60% { transform: scale(1.05) rotate(5deg); }
+    80% { transform: scale(1); }
+    100% { transform: scale(0.5); opacity: 0; }
+  }
+
+  /* ========== END SCREEN ========== */
+  #endScreen {
+    position: fixed; inset: 0;
+    background: linear-gradient(135deg, #0f0c29ee, #302b63ee, #24243eee);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 200;
+    backdrop-filter: blur(10px);
+  }
+  #endScreen.active { display: flex; }
+
+  .end-title {
+    font-family: 'Fredoka', sans-serif;
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 700;
+    color: var(--accent-gold);
+    margin-bottom: 0.3em;
+  }
+  .end-subtitle {
+    font-size: 1.1rem; color: var(--text-dim); margin-bottom: 2em;
+  }
+
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1em; width: min(85vw, 380px); margin-bottom: 2em;
+  }
+  .stat-card {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 1em;
+    text-align: center;
+  }
+  .stat-card .stat-num {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 2rem; font-weight: 700;
+  }
+  .stat-card .stat-label {
+    font-size: 0.8rem; color: var(--text-dim); margin-top: 0.3em;
+  }
+
+  .btn-restart {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.3rem; font-weight: 700;
+    padding: 0.7em 2.5em;
+    border: none; border-radius: 60px;
+    background: linear-gradient(135deg, var(--accent-green), #05b88a);
+    color: white; cursor: pointer;
+    box-shadow: 0 6px 25px rgba(6,214,160,0.4);
+    margin-top: 0.5em;
+  }
+  .btn-restart:active { transform: scale(0.95); }
+
+  .btn-home {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1rem; font-weight: 600;
+    padding: 0.5em 2em;
+    border: 2px solid rgba(255,255,255,0.2); border-radius: 60px;
+    background: transparent;
+    color: var(--text-dim); cursor: pointer;
+    margin-top: 0.8em;
+  }
+
+  /* Pause button */
+  .btn-pause {
+    position: absolute; top: 10px; right: 16px;
+    width: 44px; height: 44px;
+    background: rgba(255,255,255,0.1);
+    border: none; border-radius: 12px;
+    color: var(--text-light);
+    font-size: 1.3rem;
+    cursor: pointer;
+    z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Countdown overlay */
+  #countdown {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none; align-items: center; justify-content: center;
+    z-index: 150;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 8rem; font-weight: 700;
+    color: var(--accent-orange);
+    text-shadow: 0 0 40px rgba(255,107,53,0.6);
+  }
+  #countdown.active { display: flex; }
+  .countdown-num {
+    animation: countPop 0.8s ease-out;
+  }
+  @keyframes countPop {
+    0% { transform: scale(2); opacity: 0; }
+    40% { transform: scale(1); opacity: 1; }
+    100% { opacity: 1; }
+  }
+
+  /* Screen flash for wrong tap */
+  .flash-red {
+    position: fixed; inset: 0;
+    background: rgba(239,71,111,0.25);
+    pointer-events: none;
+    z-index: 60;
+    animation: flashOut 0.3s ease-out forwards;
+  }
+  @keyframes flashOut {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* Particle burst */
+  .particle {
+    position: fixed;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 35;
+    animation: particleFly 0.6s ease-out forwards;
+  }
+  @keyframes particleFly {
+    0% { opacity: 1; transform: translate(0,0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--px), var(--py)) scale(0); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== START SCREEN ===== -->
+<div id="startScreen">
+  <div class="start-title">🏀 接球挑戰</div>
+  <div class="start-subtitle">
+    只接「籃球」🏀 ，其他球不要碰！<br>
+    看看你能連續接到幾顆？
+  </div>
+
+  <div class="start-ball-preview">
+    <div class="preview-ball go-ball">🏀</div>
+    <div class="preview-ball nogo-ball">⚽</div>
+    <div class="preview-ball nogo-ball">🏐</div>
+    <div class="preview-ball nogo-ball">⚾</div>
+  </div>
+
+  <div class="settings-panel">
+    <div class="setting-row">
+      <span class="setting-label">🏀 籃球比例</span>
+      <input type="range" id="ratioSlider" min="40" max="90" value="70" step="5">
+      <span class="setting-value" id="ratioValue">70%</span>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">⏱ 遊戲時間</span>
+      <input type="range" id="timeSlider" min="60" max="180" value="120" step="30">
+      <span class="setting-value" id="timeValue">2 分鐘</span>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">🚀 初始速度</span>
+      <input type="range" id="speedSlider" min="1" max="3" value="1" step="1">
+      <span class="setting-value" id="speedValue">慢</span>
+    </div>
+  </div>
+
+  <button class="btn-start" id="btnStart">開始挑戰！</button>
+</div>
+
+<!-- ===== COUNTDOWN ===== -->
+<div id="countdown"></div>
+
+<!-- ===== GAME AREA ===== -->
+<div id="gameArea">
+  <div class="hud">
+    <div class="hud-item">
+      <div class="hud-label">得分</div>
+      <div class="hud-value" id="hudScore">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">🔥 連續</div>
+      <div class="hud-value" id="hudStreak">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">誤觸</div>
+      <div class="hud-value" id="hudMiss">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">時間</div>
+      <div class="hud-value" id="hudTime">2:00</div>
+    </div>
+  </div>
+  <button class="btn-pause" id="btnPause">⏸</button>
+  <div class="streak-fire" id="streakFire"></div>
+</div>
+
+<!-- ===== END SCREEN ===== -->
+<div id="endScreen">
+  <div class="end-title">🎉 挑戰結束！</div>
+  <div class="end-subtitle" id="endMessage">做得好！</div>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-num" id="endScore" style="color:var(--accent-gold)">0</div>
+      <div class="stat-label">總得分</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="endBestStreak" style="color:var(--accent-green)">0</div>
+      <div class="stat-label">最高連續</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="endHitRate" style="color:var(--accent-orange)">0%</div>
+      <div class="stat-label">籃球擊中率</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="endFalseAlarm" style="color:var(--accent-red)">0</div>
+      <div class="stat-label">誤觸次數</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="endCorrectReject" style="color:var(--accent-green)">0%</div>
+      <div class="stat-label">正確抑制率</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="endMissed" style="color:var(--text-dim)">0</div>
+      <div class="stat-label">漏接籃球</div>
+    </div>
+  </div>
+  <button class="btn-restart" id="btnRestart">再玩一次 🔄</button>
+  <button class="btn-home" id="btnHome">回到主畫面</button>
+</div>
+
+<script>
+// ===== AUDIO ENGINE (Web Audio API) =====
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, duration, type = 'sine', volume = 0.15) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function sfxCatch() {
+  playTone(523, 0.1, 'sine', 0.2);
+  setTimeout(() => playTone(659, 0.1, 'sine', 0.2), 60);
+  setTimeout(() => playTone(784, 0.12, 'sine', 0.18), 120);
+}
+
+function sfxWrong() {
+  playTone(200, 0.15, 'sawtooth', 0.15);
+  setTimeout(() => playTone(150, 0.2, 'sawtooth', 0.12), 100);
+}
+
+function sfxStreak() {
+  const notes = [523, 659, 784, 1047];
+  notes.forEach((n, i) => setTimeout(() => playTone(n, 0.15, 'sine', 0.18), i * 80));
+}
+
+function sfxCountdown() {
+  playTone(440, 0.15, 'square', 0.1);
+}
+
+function sfxGo() {
+  playTone(880, 0.2, 'sine', 0.2);
+  setTimeout(() => playTone(1100, 0.25, 'sine', 0.18), 100);
+}
+
+function sfxMissed() {
+  playTone(330, 0.2, 'triangle', 0.08);
+}
+
+function sfxEnd() {
+  const melody = [523, 659, 784, 1047, 784, 1047];
+  melody.forEach((n, i) => setTimeout(() => playTone(n, 0.2, 'sine', 0.15), i * 150));
+}
+
+// Background music using oscillators
+let bgMusicInterval = null;
+const bgNotes = [262, 330, 392, 330, 262, 392, 330, 523];
+let bgNoteIdx = 0;
+
+function startBgMusic() {
+  stopBgMusic();
+  bgNoteIdx = 0;
+  bgMusicInterval = setInterval(() => {
+    if (audioCtx && audioCtx.state === 'running') {
+      playTone(bgNotes[bgNoteIdx % bgNotes.length], 0.3, 'triangle', 0.04);
+      bgNoteIdx++;
+    }
+  }, 500);
+}
+function stopBgMusic() {
+  if (bgMusicInterval) { clearInterval(bgMusicInterval); bgMusicInterval = null; }
+}
+
+// ===== GAME STATE =====
+const BALL_TYPES = [
+  { type: 'basketball', emoji: '🏀', cls: 'basketball', isGo: true },
+  { type: 'soccer',     emoji: '⚽', cls: 'soccer',     isGo: false },
+  { type: 'volleyball', emoji: '🏐', cls: 'volleyball', isGo: false },
+  { type: 'baseball',   emoji: '⚾', cls: 'baseball',   isGo: false },
+  { type: 'tennis',     emoji: '🎾', cls: 'tennis',     isGo: false },
+];
+
+let state = {
+  running: false,
+  paused: false,
+  score: 0,
+  streak: 0,
+  bestStreak: 0,
+  falseAlarms: 0,    // tapped non-basketball
+  hits: 0,           // tapped basketball
+  misses: 0,         // basketball fell through
+  correctRejects: 0, // non-basketball fell through (good)
+  totalBasketballs: 0,
+  totalNonBasketballs: 0,
+  timeLeft: 120,
+  totalTime: 120,
+  basketballRatio: 70,
+  speedLevel: 1,
+  balls: [],
+  spawnTimer: null,
+  gameTimer: null,
+  animFrame: null,
+};
+
+// ===== DOM =====
+const $start = document.getElementById('startScreen');
+const $game = document.getElementById('gameArea');
+const $end = document.getElementById('endScreen');
+const $countdown = document.getElementById('countdown');
+const $streakFire = document.getElementById('streakFire');
+
+const $hudScore = document.getElementById('hudScore');
+const $hudStreak = document.getElementById('hudStreak');
+const $hudMiss = document.getElementById('hudMiss');
+const $hudTime = document.getElementById('hudTime');
+
+const $ratioSlider = document.getElementById('ratioSlider');
+const $ratioValue = document.getElementById('ratioValue');
+const $timeSlider = document.getElementById('timeSlider');
+const $timeValue = document.getElementById('timeValue');
+const $speedSlider = document.getElementById('speedSlider');
+const $speedValue = document.getElementById('speedValue');
+
+// Settings sliders
+$ratioSlider.addEventListener('input', () => {
+  $ratioValue.textContent = $ratioSlider.value + '%';
+});
+$timeSlider.addEventListener('input', () => {
+  const s = parseInt($timeSlider.value);
+  $timeValue.textContent = s >= 60 ? (s/60) + ' 分鐘' : s + ' 秒';
+});
+$speedSlider.addEventListener('input', () => {
+  const labels = ['', '慢', '中', '快'];
+  $speedValue.textContent = labels[parseInt($speedSlider.value)];
+});
+
+// ===== START =====
+document.getElementById('btnStart').addEventListener('click', () => {
+  ensureAudio();
+  state.basketballRatio = parseInt($ratioSlider.value);
+  state.totalTime = parseInt($timeSlider.value);
+  state.timeLeft = state.totalTime;
+  state.speedLevel = parseInt($speedSlider.value);
+  $start.classList.add('hidden');
+  setTimeout(() => doCountdown(), 500);
+});
+
+function doCountdown() {
+  $countdown.classList.add('active');
+  let count = 3;
+  $countdown.innerHTML = `<span class="countdown-num">${count}</span>`;
+  sfxCountdown();
+
+  const cdi = setInterval(() => {
+    count--;
+    if (count > 0) {
+      $countdown.innerHTML = `<span class="countdown-num">${count}</span>`;
+      sfxCountdown();
+    } else {
+      $countdown.innerHTML = `<span class="countdown-num" style="color:var(--accent-green)">GO!</span>`;
+      sfxGo();
+      setTimeout(() => {
+        $countdown.classList.remove('active');
+        startGame();
+      }, 600);
+      clearInterval(cdi);
+    }
+  }, 800);
+}
+
+// ===== GAME LOGIC =====
+function startGame() {
+  state.running = true;
+  state.paused = false;
+  state.score = 0;
+  state.streak = 0;
+  state.bestStreak = 0;
+  state.falseAlarms = 0;
+  state.hits = 0;
+  state.misses = 0;
+  state.correctRejects = 0;
+  state.totalBasketballs = 0;
+  state.totalNonBasketballs = 0;
+  state.balls = [];
+
+  $game.classList.add('active');
+  updateHUD();
+  startBgMusic();
+
+  // Spawn balls
+  scheduleSpawn();
+
+  // Timer
+  state.gameTimer = setInterval(() => {
+    if (state.paused) return;
+    state.timeLeft--;
+    updateHUD();
+    // Speed up every 20 seconds
+    if (state.timeLeft > 0 && (state.totalTime - state.timeLeft) % 20 === 0) {
+      state.speedLevel = Math.min(state.speedLevel + 0.3, 5);
+    }
+    if (state.timeLeft <= 0) endGame();
+  }, 1000);
+
+  // Animation loop
+  function gameLoop() {
+    if (!state.running) return;
+    if (!state.paused) {
+      updateBalls();
+    }
+    state.animFrame = requestAnimationFrame(gameLoop);
+  }
+  state.animFrame = requestAnimationFrame(gameLoop);
+}
+
+function getSpawnInterval() {
+  // Base interval decreases with speed
+  const base = 1800 - (state.speedLevel - 1) * 250;
+  return Math.max(base, 600) + Math.random() * 400;
+}
+
+function getFallSpeed() {
+  return 1.2 + (state.speedLevel - 1) * 0.5;
+}
+
+function scheduleSpawn() {
+  if (!state.running) return;
+  spawnBall();
+  state.spawnTimer = setTimeout(() => scheduleSpawn(), getSpawnInterval());
+}
+
+function spawnBall() {
+  if (state.paused || !state.running) return;
+
+  const isBasketball = Math.random() * 100 < state.basketballRatio;
+  let ballInfo;
+  if (isBasketball) {
+    ballInfo = BALL_TYPES[0];
+    state.totalBasketballs++;
+  } else {
+    ballInfo = BALL_TYPES[1 + Math.floor(Math.random() * (BALL_TYPES.length - 1))];
+    state.totalNonBasketballs++;
+  }
+
+  const ballSize = Math.min(85, Math.max(55, window.innerWidth * 0.14));
+  const x = Math.random() * (window.innerWidth - ballSize - 20) + 10;
+
+  const el = document.createElement('div');
+  el.className = `ball ${ballInfo.cls}`;
+  el.textContent = ballInfo.emoji;
+  el.style.left = x + 'px';
+  el.style.top = '-90px';
+
+  const ballData = {
+    el,
+    y: -90,
+    x,
+    speed: getFallSpeed(),
+    isGo: ballInfo.isGo,
+    type: ballInfo.type,
+    tapped: false,
+    id: Date.now() + Math.random(),
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onBallTap(ballData);
+  });
+
+  $game.appendChild(el);
+  state.balls.push(ballData);
+}
+
+function onBallTap(ball) {
+  if (ball.tapped || state.paused || !state.running) return;
+  ball.tapped = true;
+
+  const rect = ball.el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+
+  if (ball.isGo) {
+    // Correct! Caught basketball
+    state.hits++;
+    state.score += 10 + state.streak * 2;
+    state.streak++;
+    if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+    
+    ball.el.classList.add('ball-pop');
+    sfxCatch();
+    spawnParticles(cx, cy, '#ff9a56');
+    showFeedback(cx, cy, '+' + (10 + (state.streak - 1) * 2), 'var(--accent-gold)');
+
+    // Streak milestones
+    if (state.streak === 5) showStreakFire('🔥 連續 5！');
+    else if (state.streak === 10) { showStreakFire('🔥🔥 超級連續 10！'); sfxStreak(); }
+    else if (state.streak === 15) { showStreakFire('🔥🔥🔥 神級連續 15！'); sfxStreak(); }
+    else if (state.streak === 20) { showStreakFire('⭐ 傳奇連續 20！！'); sfxStreak(); }
+    else if (state.streak > 0 && state.streak % 10 === 0) { showStreakFire('🔥 連續 ' + state.streak + '！'); sfxStreak(); }
+
+  } else {
+    // Wrong! Tapped non-basketball
+    state.falseAlarms++;
+    state.streak = 0;
+    
+    ball.el.classList.add('ball-wrong');
+    sfxWrong();
+    showFeedback(cx, cy, '✗', 'var(--accent-red)');
+    flashScreen();
+  }
+
+  updateHUD();
+  setTimeout(() => removeBall(ball), 400);
+}
+
+function updateBalls() {
+  const h = window.innerHeight;
+  for (let i = state.balls.length - 1; i >= 0; i--) {
+    const ball = state.balls[i];
+    if (ball.tapped) continue;
+
+    ball.y += ball.speed;
+    ball.el.style.top = ball.y + 'px';
+
+    // Ball fell off bottom
+    if (ball.y > h + 10) {
+      if (ball.isGo) {
+        // Missed a basketball
+        state.misses++;
+        state.streak = 0;
+        sfxMissed();
+        updateHUD();
+      } else {
+        // Correctly didn't tap
+        state.correctRejects++;
+      }
+      removeBall(ball);
+    }
+  }
+}
+
+function removeBall(ball) {
+  if (ball.el.parentNode) ball.el.parentNode.removeChild(ball.el);
+  state.balls = state.balls.filter(b => b.id !== ball.id);
+}
+
+function updateHUD() {
+  $hudScore.textContent = state.score;
+  $hudStreak.textContent = state.streak;
+  $hudMiss.textContent = state.falseAlarms;
+  const min = Math.floor(state.timeLeft / 60);
+  const sec = state.timeLeft % 60;
+  $hudTime.textContent = min + ':' + (sec < 10 ? '0' : '') + sec;
+}
+
+// ===== VISUAL EFFECTS =====
+function showStreakFire(text) {
+  $streakFire.textContent = text;
+  $streakFire.classList.remove('show');
+  void $streakFire.offsetWidth;
+  $streakFire.classList.add('show');
+  setTimeout(() => $streakFire.classList.remove('show'), 1200);
+}
+
+function showFeedback(x, y, text, color) {
+  const el = document.createElement('div');
+  el.className = 'feedback-popup';
+  el.textContent = text;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.color = color;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+function flashScreen() {
+  const el = document.createElement('div');
+  el.className = 'flash-red';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 300);
+}
+
+function spawnParticles(x, y, color) {
+  for (let i = 0; i < 8; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    p.style.background = color;
+    const angle = (Math.PI * 2 / 8) * i;
+    const dist = 30 + Math.random() * 40;
+    p.style.setProperty('--px', Math.cos(angle) * dist + 'px');
+    p.style.setProperty('--py', Math.sin(angle) * dist + 'px');
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 600);
+  }
+}
+
+// ===== PAUSE =====
+document.getElementById('btnPause').addEventListener('click', () => {
+  state.paused = !state.paused;
+  document.getElementById('btnPause').textContent = state.paused ? '▶' : '⏸';
+  if (state.paused) stopBgMusic();
+  else startBgMusic();
+});
+
+// ===== END GAME =====
+function endGame() {
+  state.running = false;
+  clearInterval(state.gameTimer);
+  clearTimeout(state.spawnTimer);
+  cancelAnimationFrame(state.animFrame);
+  stopBgMusic();
+  sfxEnd();
+
+  // Clear remaining balls
+  state.balls.forEach(b => { if (b.el.parentNode) b.el.parentNode.removeChild(b.el); });
+  state.balls = [];
+
+  // Calculate stats
+  const hitRate = state.totalBasketballs > 0
+    ? Math.round((state.hits / state.totalBasketballs) * 100) : 0;
+  const correctRejectRate = state.totalNonBasketballs > 0
+    ? Math.round((state.correctRejects / state.totalNonBasketballs) * 100) : 0;
+
+  document.getElementById('endScore').textContent = state.score;
+  document.getElementById('endBestStreak').textContent = state.bestStreak;
+  document.getElementById('endHitRate').textContent = hitRate + '%';
+  document.getElementById('endFalseAlarm').textContent = state.falseAlarms;
+  document.getElementById('endCorrectReject').textContent = correctRejectRate + '%';
+  document.getElementById('endMissed').textContent = state.misses;
+
+  // Encouraging message
+  let msg = '你完成了挑戰！';
+  if (hitRate >= 90 && correctRejectRate >= 90) msg = '太厲害了！專注力和控制力都超棒！🌟';
+  else if (hitRate >= 70) msg = '做得很好！繼續練習會更棒！💪';
+  else msg = '不錯的嘗試！每次練習都會進步的！😊';
+  document.getElementById('endMessage').textContent = msg;
+
+  setTimeout(() => {
+    $game.classList.remove('active');
+    $end.classList.add('active');
+  }, 500);
+}
+
+// ===== RESTART =====
+document.getElementById('btnRestart').addEventListener('click', () => {
+  ensureAudio();
+  $end.classList.remove('active');
+  state.timeLeft = state.totalTime;
+  doCountdown();
+});
+
+document.getElementById('btnHome').addEventListener('click', () => {
+  $end.classList.remove('active');
+  $start.classList.remove('hidden');
+});
+</script>
+</body>
+</html>
